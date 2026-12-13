@@ -490,7 +490,7 @@ async function buildPrint(){
 let dl=null,lastPrint=null;
 const STANDALONE=!(window.claude&&window.claude.use);
 const IOS=/iP(hone|ad|od)/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
-const HINT=STANDALONE?(IOS&&navigator.standalone?'「印刷」を押すと共有メニューが出るので、「プリント」を選んでください。':'「印刷」を押すと、プリンターを選ぶ画面が出ます。'):'保存したPDFを開いて、共有ボタンから「プリント」で印刷できます。';
+const HINT=STANDALONE?(IOS?'「印刷」を押すと共有メニューが出るので、「プリント」を選んでください。用紙サイズは自動で合います。':'「印刷」を押すと、プリンターを選ぶ画面が出ます。'):'保存したPDFを開いて、共有ボタンから「プリント」で印刷できます。';
 if(STANDALONE){$('prSave').textContent='印刷';$('prHint').textContent=HINT}
 function preparePrint(){if(!lastPrint)return;const {url,w,h}=lastPrint;
   const land=pk==='shiftTable'&&size!=='CEO';let pw=size==='A4'?210:182,ph=size==='A4'?297:257;if(land)[pw,ph]=[ph,pw];
@@ -515,9 +515,10 @@ $('printBtn').onclick=async()=>{setK('shift');$('prDlg').classList.add('on');
 $('prClose').onclick=()=>$('prDlg').classList.remove('on');
 $('prSave').onclick=async()=>{
   if(STANDALONE){
-    if(IOS&&navigator.standalone&&pdfBytes&&navigator.canShare){try{const nm=`${{shiftTable:'シフト表_一覧',shift:'シフト表_月別',shiftList:'シフト表_縦型',blankCal:'記入用紙_月別',blankList:'記入用紙_縦型'}[pk]}_${Y}年${M+1}月.pdf`;
+    if(IOS&&pdfBytes){try{const nm=`${{shiftTable:'シフト表_一覧',shift:'シフト表_月別',shiftList:'シフト表_縦型',blankCal:'記入用紙_月別',blankList:'記入用紙_縦型'}[pk]}_${Y}年${M+1}月.pdf`;
       const f=new File([pdfBytes],nm,{type:'application/pdf'});
-      if(navigator.canShare({files:[f]})){navigator.share({files:[f]}).catch(e=>{if(!e||e.name!=='AbortError')toast('共有できませんでした。Safariで開いて印刷してください')});return}}catch(e){}}
+      if(navigator.canShare&&navigator.canShare({files:[f]})){navigator.share({files:[f]}).catch(e=>{if(!e||e.name!=='AbortError')toast('共有できませんでした。もう一度押してください')});return}
+      const u=URL.createObjectURL(new Blob([pdfBytes],{type:'application/pdf'}));window.open(u,'_blank');return}catch(e){}}
     return directPrint()}
   if(!dl){$('prHint').textContent='この画面ではPDFを保存できません。上の画像を長押しして保存し、写真から印刷してください。';return}
   try{await dl.save({filename:`${{shiftTable:'シフト表_一覧',shift:'シフト表_月別',shiftList:'シフト表_縦型',blankCal:'記入用紙_月別',blankList:'記入用紙_縦型'}[pk]}_${Y}年${M+1}月_${size==='CEO'?'社長用B5':size}.pdf`,data:new Blob([pdfBytes])});toast('保存しました')}
@@ -537,7 +538,7 @@ $('impBtn').onclick=()=>{let o;try{o=dec($('impTxt').value)}catch(e){return toas
 
 // ---- ネット保存 ----
 (async()=>{let d=null;try{if(window.claude&&claude.use)d=await claude.use('db')}catch(e){}
-  if(!d){st('この端末に保存しています（ver.1213b）');return}
+  if(!d){st('この端末に保存しています（ver.1213c）');return}
   cloud=d;st('☁ ネットから読み込み中…');let first=true;
   const tm=setTimeout(()=>st('☁ ネットにつながりません(この端末には保存しています)'),10000);
   d.doc('app/state').onSnapshot(snap=>{
