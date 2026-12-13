@@ -489,7 +489,8 @@ async function buildPrint(){
 }
 let dl=null,lastPrint=null;
 const STANDALONE=!(window.claude&&window.claude.use);
-const HINT=STANDALONE?'「印刷」を押すと、プリンターを選ぶ画面が出ます。':'保存したPDFを開いて、共有ボタンから「プリント」で印刷できます。';
+const IOS=/iP(hone|ad|od)/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
+const HINT=STANDALONE?(IOS?'「印刷」を押すと共有メニューが出るので、「プリント」を選んでください。':'「印刷」を押すと、プリンターを選ぶ画面が出ます。'):'保存したPDFを開いて、共有ボタンから「プリント」で印刷できます。';
 if(STANDALONE){$('prSave').textContent='印刷';$('prHint').textContent=HINT}
 function directPrint(){if(!lastPrint)return;const {url,w,h}=lastPrint;
   const land=pk==='shiftTable'&&size!=='CEO';let pw=size==='A4'?210:182,ph=size==='A4'?297:257;if(land)[pw,ph]=[ph,pw];
@@ -511,7 +512,11 @@ $('printBtn').onclick=async()=>{setK('shift');$('prDlg').classList.add('on');
 ['A4','B5','CEO'].forEach(z=>$('sz'+z).onclick=async()=>{size=z;['A4','B5','CEO'].forEach(q=>$('sz'+q).setAttribute('aria-pressed',q===z));$('prHint').textContent=z==='CEO'?'B5の用紙のまん中に、幅11.5cm・縦いっぱいで印刷されます。プリントの設定で用紙をB5にしてください。':HINT;await buildPrint()});
 $('prClose').onclick=()=>$('prDlg').classList.remove('on');
 $('prSave').onclick=async()=>{
-  if(STANDALONE)return directPrint();
+  if(STANDALONE){
+    if(IOS&&pdfBytes&&navigator.canShare){try{const nm=`${{shiftTable:'シフト表_一覧',shift:'シフト表_月別',shiftList:'シフト表_縦型',blankCal:'記入用紙_月別',blankList:'記入用紙_縦型'}[pk]}_${Y}年${M+1}月.pdf`;
+      const f=new File([pdfBytes],nm,{type:'application/pdf'});
+      if(navigator.canShare({files:[f]})){navigator.share({files:[f]}).catch(e=>{if(!e||e.name!=='AbortError')directPrint()});return}}catch(e){}}
+    return directPrint()}
   if(!dl){$('prHint').textContent='この画面ではPDFを保存できません。上の画像を長押しして保存し、写真から印刷してください。';return}
   try{await dl.save({filename:`${{shiftTable:'シフト表_一覧',shift:'シフト表_月別',shiftList:'シフト表_縦型',blankCal:'記入用紙_月別',blankList:'記入用紙_縦型'}[pk]}_${Y}年${M+1}月_${size==='CEO'?'社長用B5':size}.pdf`,data:new Blob([pdfBytes])});toast('保存しました')}
   catch(e){if(e&&e.code==='declined')return;$('prHint').textContent='保存できませんでした。上の画像を長押しして保存し、写真から印刷してください。'}
