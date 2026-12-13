@@ -481,7 +481,7 @@ function makePdf(jpg,iw,ih,pw,ph,rect){
 }
 async function buildPrint(){
   try{await document.fonts.ready}catch(e){}
-  const cv=drawPrint();if(!cv)return;const url=cv.toDataURL('image/jpeg',0.92);$('prImg').src=url;lastPrint={url,w:cv.width,h:cv.height};
+  const cv=drawPrint();if(!cv)return;const url=cv.toDataURL('image/jpeg',0.92);$('prImg').src=url;lastPrint={url,w:cv.width,h:cv.height};if(STANDALONE)preparePrint();
   const bin=atob(url.split(',')[1]),jpg=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)jpg[i]=bin.charCodeAt(i);
   let [pw,ph]=SIZES[size];if(pk==='shiftTable'&&size!=='CEO')[pw,ph]=[ph,pw];let rect=null;
   if(size==='CEO'){const W=cv.width,m=marg(W),iwPt=115*MM*W/(W-2*m),ihPt=iwPt*cv.height/W;rect=[(pw-iwPt)/2,ph-15*MM-ihPt,iwPt,ihPt]}
@@ -490,15 +490,17 @@ async function buildPrint(){
 let dl=null,lastPrint=null;
 const STANDALONE=!(window.claude&&window.claude.use);
 const IOS=/iP(hone|ad|od)/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
-const HINT=STANDALONE?(IOS?'「印刷」を押すと共有メニューが出るので、「プリント」を選んでください。':'「印刷」を押すと、プリンターを選ぶ画面が出ます。'):'保存したPDFを開いて、共有ボタンから「プリント」で印刷できます。';
+const HINT=STANDALONE?(IOS&&navigator.standalone?'「印刷」を押すと共有メニューが出るので、「プリント」を選んでください。':'「印刷」を押すと、プリンターを選ぶ画面が出ます。'):'保存したPDFを開いて、共有ボタンから「プリント」で印刷できます。';
 if(STANDALONE){$('prSave').textContent='印刷';$('prHint').textContent=HINT}
-function directPrint(){if(!lastPrint)return;const {url,w,h}=lastPrint;
+function preparePrint(){if(!lastPrint)return;const {url,w,h}=lastPrint;
   const land=pk==='shiftTable'&&size!=='CEO';let pw=size==='A4'?210:182,ph=size==='A4'?297:257;if(land)[pw,ph]=[ph,pw];
-  let css,iw;if(size==='CEO'){iw=115*w/(w-2*marg(w));css=`#printArea img{display:block;width:${iw}mm;height:auto;margin:15mm auto 0}`}else css=`#printArea img{display:block;width:${pw}mm;height:${ph}mm}`;
+  let css;if(size==='CEO'){const iw=115*w/(w-2*marg(w));css=`#printArea img{display:block;width:${iw.toFixed(1)}mm;height:auto;margin:0 auto}`}
+  else{const mh=ph-30,mw=pw-16;css=`#printArea img{display:block;max-width:${mw}mm;max-height:${mh}mm;width:auto;height:auto;margin:0 auto}`}
   let st=document.getElementById('printCss');if(!st){st=document.createElement('style');st.id='printCss';document.head.appendChild(st)}
-  st.textContent=`@page{size:${pw}mm ${ph}mm;margin:0}@media screen{#printArea{display:none}}@media print{body>*:not(#printArea){display:none!important}#printArea{display:block}${css}}`;
+  st.textContent=`@page{size:${pw}mm ${ph}mm;margin:8mm}@media screen{#printArea{display:none}}@media print{html,body{margin:0!important;padding:0!important;height:auto!important;background:#fff!important}body>*:not(#printArea){display:none!important}#printArea{display:block;page-break-inside:avoid;break-inside:avoid;overflow:hidden}${css}}`;
   let pa=document.getElementById('printArea');if(!pa){pa=document.createElement('div');pa.id='printArea';document.body.appendChild(pa)}
-  pa.innerHTML=`<img src="${url}" alt="">`;const im=pa.querySelector('img');const go=()=>setTimeout(()=>{try{window.print()}catch(e){toast('印刷できませんでした')}},100);if(im.complete)go();else im.onload=go}
+  pa.innerHTML=`<img src="${url}" alt="">`}
+function directPrint(){try{window.print()}catch(e){toast('印刷できませんでした')}}
 try{window.claude&&claude.use('downloads').then(d=>{dl=d}).catch(()=>{})}catch(e){}
 const setK=k=>{pk=k;document.querySelectorAll('#prDlg [data-k]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.k===k));$('prTitle').textContent=k.startsWith('shift')?'印刷用PDF':'記入用紙PDF'};
 document.querySelectorAll('#prDlg [data-k]').forEach(b=>b.onclick=async()=>{setK(b.dataset.k);await buildPrint()});
@@ -513,9 +515,9 @@ $('printBtn').onclick=async()=>{setK('shift');$('prDlg').classList.add('on');
 $('prClose').onclick=()=>$('prDlg').classList.remove('on');
 $('prSave').onclick=async()=>{
   if(STANDALONE){
-    if(IOS&&pdfBytes&&navigator.canShare){try{const nm=`${{shiftTable:'シフト表_一覧',shift:'シフト表_月別',shiftList:'シフト表_縦型',blankCal:'記入用紙_月別',blankList:'記入用紙_縦型'}[pk]}_${Y}年${M+1}月.pdf`;
+    if(IOS&&navigator.standalone&&pdfBytes&&navigator.canShare){try{const nm=`${{shiftTable:'シフト表_一覧',shift:'シフト表_月別',shiftList:'シフト表_縦型',blankCal:'記入用紙_月別',blankList:'記入用紙_縦型'}[pk]}_${Y}年${M+1}月.pdf`;
       const f=new File([pdfBytes],nm,{type:'application/pdf'});
-      if(navigator.canShare({files:[f]})){navigator.share({files:[f]}).catch(e=>{if(!e||e.name!=='AbortError')directPrint()});return}}catch(e){}}
+      if(navigator.canShare({files:[f]})){navigator.share({files:[f]}).catch(e=>{if(!e||e.name!=='AbortError')toast('共有できませんでした。Safariで開いて印刷してください')});return}}catch(e){}}
     return directPrint()}
   if(!dl){$('prHint').textContent='この画面ではPDFを保存できません。上の画像を長押しして保存し、写真から印刷してください。';return}
   try{await dl.save({filename:`${{shiftTable:'シフト表_一覧',shift:'シフト表_月別',shiftList:'シフト表_縦型',blankCal:'記入用紙_月別',blankList:'記入用紙_縦型'}[pk]}_${Y}年${M+1}月_${size==='CEO'?'社長用B5':size}.pdf`,data:new Blob([pdfBytes])});toast('保存しました')}
