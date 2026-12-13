@@ -537,7 +537,7 @@ $('impBtn').onclick=()=>{let o;try{o=dec($('impTxt').value)}catch(e){return toas
 
 // ---- ネット保存 ----
 (async()=>{let d=null;try{if(window.claude&&claude.use)d=await claude.use('db')}catch(e){}
-  if(!d){st('この端末に保存しています');return}
+  if(!d){st('この端末に保存しています（ver.1213b）');return}
   cloud=d;st('☁ ネットから読み込み中…');let first=true;
   const tm=setTimeout(()=>st('☁ ネットにつながりません(この端末には保存しています)'),10000);
   d.doc('app/state').onSnapshot(snap=>{
